@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+Code_Ladder_Implementation_Plan.pdf
