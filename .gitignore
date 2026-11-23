@@ -1,7 +1,40 @@
 node_modules/
 dist/
+*.log
+
+# Local project documents, including non-PDF versions of the plan
+*.[pP][dD][fF]
+*[iI]mplementation*[pP]lan*
+*IMPLEMENTATION*PLAN*
+
+# Environment variables and local credentials
 .env
 .env.*
-!.env.example
-*.log
-Code_Ladder_Implementation_Plan.pdf
+*.env
+.envrc
+.npmrc
+.netrc
+_netrc
+.aws/
+.ssh/
+secrets/
+credentials/
+credentials.*
+secrets.*
+service-account*.json
+service_account*.json
+*firebase-adminsdk*.json
+
+# Private keys, keystores and common SSH identity files
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.ppk
