@@ -1,17 +1,9 @@
 import Header from './components/Header'
 import WeeklyActivity from './components/WeeklyActivity'
 import Leaderboard from './components/Leaderboard'
+import ScoringGuide from './components/ScoringGuide'
 import { scoring, students } from './data/practice'
 import './App.css'
-
-function ScoringGuide() {
-  return <section className="panel side-card" id="scoring" aria-labelledby="guide-title">
-    <h2 id="guide-title">Scoring guide</h2>
-    <p>Each solve earns points based on difficulty.</p>
-    <dl className="difficulty-list">{scoring.map(({ label, points, key }) =>
-      <div key={key}><dt><i className={'difficulty dot-' + key} />{label}</dt><dd>{points} {points === 1 ? 'point' : 'points'}</dd></div>)}</dl>
-  </section>
-}
 
 function DifficultyBreakdown() {
   const solves = students.flatMap(student => [...student.days.join('')])
