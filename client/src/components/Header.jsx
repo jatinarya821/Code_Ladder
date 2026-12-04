@@ -1,4 +1,4 @@
-export default function Header() {
+export default function Header({ user, signOut }) {
   return <header className="site-header">
     <div className="frame header-row">
       <a className="brand" href="#overview" aria-label="Code Ladder overview">
@@ -9,7 +9,11 @@ export default function Header() {
         <a href="#overview">Overview</a>
         <a href="#leaderboard">Leaderboard</a>
       </nav>
-      <a className="scoring-link" href="#scoring">Scoring guide <span aria-hidden="true">↘</span></a>
+      <div className="account-actions">
+        <a className="scoring-link" href="#scoring">Scoring guide</a>
+        <a className="primary" href={user ? '#me' : '#signin'}>{user ? 'My practice' : 'Sign in'}</a>
+        {user && <button className="secondary" onClick={signOut}>Sign out</button>}
+      </div>
     </div>
   </header>
 }

@@ -1,3 +1,7 @@
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import { api } from './api'
+import AccountForm from './components/AccountForm'
+import StudentDashboard from './components/StudentDashboard'
 import Header from './components/Header'
 import WeeklyActivity from './components/WeeklyActivity'
 import Leaderboard from './components/Leaderboard'
@@ -17,17 +21,61 @@ function DifficultyBreakdown() {
   </section>
 }
 
-export default function App() {
-  return <>
-    <a className="skip" href="#overview">Skip to dashboard</a>
-    <Header />
-    <main id="overview" className="frame">
+function Community() {
+  return <main id="overview" className="frame">
       <div className="page-heading"><div><h1>Community dashboard</h1>
         <p>Explore coding activity and compare progress across your batch, section or club.</p></div>
         <div className="period"><strong>16–22 Nov 2026</strong><span>Sample week</span></div>
       </div>
       <WeeklyActivity />
       <div className="dashboard-grid"><Leaderboard /><aside><DifficultyBreakdown /><ScoringGuide /></aside></div>
-    </main>
+  </main>
+}
+
+function subscribe(callback) {
+  window.addEventListener('hashchange', callback)
+  return () => window.removeEventListener('hashchange', callback)
+}
+const currentHash = () => window.location.hash
+
+export default function App() {
+  const hash = useSyncExternalStore(subscribe, currentHash)
+  const [session, setSession] = useState(null)
+  const [notice, setNotice] = useState('')
+  const token = session?.token
+  const request = useCallback(async (path, options) => {
+    try { return await api(path, { ...options, token }) }
+    catch (err) {
+      if (err.status === 401) {
+        setSession(null)
+        setNotice('Your session expired. Sign in again.')
+        window.location.hash = 'signin'
+      }
+      throw err
+    }
+  }, [token])
+  const accountPage = ['#signin', '#signup', '#me'].includes(hash)
+  function signedIn(data) {
+    setSession(data)
+    setNotice('')
+    window.location.hash = 'me'
+  }
+  function signOut() {
+    setSession(null)
+    setNotice('')
+    window.location.hash = 'overview'
+  }
+  return <>
+    <a className="skip" href="#main-content" onClick={event => {
+      event.preventDefault()
+      document.getElementById('main-content')?.focus()
+    }}>Skip to dashboard</a>
+    <Header user={session?.user} signOut={signOut} />
+    <div id="main-content" tabIndex="-1">
+      {accountPage ? session
+        ? <StudentDashboard user={session.user} request={request} onUser={user => setSession(prev => prev && ({ ...prev, user }))} />
+        : <AccountForm key={hash} register={hash === '#signup'} onSession={signedIn} notice={notice} />
+        : <Community />}
+    </div>
   </>
 }

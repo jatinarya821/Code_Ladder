@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { execFile, spawn } from 'node:child_process'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import test from 'node:test'
+import mongoose from 'mongoose'
+import { problemUrl } from '../src/problem-url.js'
+
+test('platform aliases preserve the exercise identity', () => {
+  const same = (platform, a, b) => assert.equal(problemUrl(a, platform).canonicalUrl, problemUrl(b, platform).canonicalUrl)
+  same('leetcode', 'https://leetcode.com/problems/two-sum/description/?x=1', 'https://www.leetcode.com/problems/two-sum')
+  same('hackerrank', 'https://www.hackerrank.com/contests/master/challenges/a/problem', 'https://hackerrank.com/challenges/a')
+  same('codeforces', 'https://codeforces.com/contest/123/problem/a', 'https://codeforces.com/problemset/problem/123/A')
+  same('codechef', 'https://www.codechef.com/START123/problems/ABC', 'https://codechef.com/problems/ABC')
+  same('codechef', 'https://www.codechef.com/practice/course/arrays/ARRAYS/problems/ABC', 'https://codechef.com/problems/ABC')
+  same('geeksforgeeks', 'https://practice.geeksforgeeks.org/problems/example/1', 'https://www.geeksforgeeks.org/problems/example/')
+  assert.notEqual(problemUrl('https://codeforces.com/gym/123/problem/A', 'codeforces').canonicalUrl,
+    problemUrl('https://codeforces.com/contest/123/problem/A', 'codeforces').canonicalUrl)
+})
+
+test('registration, role checks, independent logs and goals', { timeout: 60000 }, async t => {
+  const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const dbName = 'code_ladder_test_' + randomUUID().replaceAll('-', '')
+  const uri = 'mongodb://127.0.0.1:27017/' + dbName
+  const env = { ...process.env, MONGODB_URI: uri, JWT_SECRET: randomBytes(32).toString('hex'), PORT: '0', CLIENT_ORIGIN: 'http://localhost:5173' }
+  const client = new mongoose.mongo.MongoClient(uri, { serverSelectionTimeoutMS: 3000 })
+  await client.connect()
+  const db = client.db(dbName)
+  t.after(async () => { try { await db.dropDatabase() } finally { await client.close() } })
+  const server = spawn(process.execPath, ['src/index.js'], { env, cwd, windowsHide: true, stdio: ['ignore','pipe','inherit'] })
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) { const exited = once(server, 'exit'); server.kill(); await exited }
+  })
+  const port = await new Promise((done, reject) => {
+    server.once('error', reject)
+    server.once('exit', code => reject(new Error('Server exited: ' + code)))
+    server.stdout.on('data', data => {
+      const port = /listening on port (\d+)/.exec(String(data))?.[1]
+      if (port) done(port)
+    })
+  })
+  const base = 'http://127.0.0.1:' + port + '/api/v1'
+  async function call(path, { method = 'GET', token, body, status = 200 } = {}) {
+    const headers = { 'Content-Type': 'application/json' }
+    if (token) headers.Authorization = 'Bearer ' + token
+    const response = await fetch(base + path, { method, headers, body: JSON.stringify(body) })
+    const result = response.status === 204 ? null : await response.json()
+    assert.equal(response.status, status, method + ' ' + path + ': ' + (result?.error || response.status))
+    return result
+  }
+  const operator = (...args) => promisify(execFile)(process.execPath, ['src/operator.js', ...args], { env, cwd, windowsHide:true })
+  await operator('groups', '2028', 'A', 'Algo Club')
+  await operator('groups', '2028', 'A')
+  await operator('groups', '2027', 'B')
+  const { items } = await call('/groups')
+  const group = name => items.find(g => g.name === name)._id
+  assert.equal(items.length, 5)
+  const body = { name: 'First', email: 'FIRST@example.org ', password: 'two yellow notebooks', batchId: group('2028'), sectionId: group('A') }
+  const register = (data, status) => call('/auth/register', { method: 'POST', body: data, status })
+  await register({ ...body, role:'admin' }, 400)
+  await register({ ...body, sectionId: group('B') }, 400)
+  const first = await register(body, 201)
+  assert.equal(first.user.email, 'first@example.org')
+  assert.equal(first.user.dailyGoal, 2)
+  assert.equal(first.user.weeklyTarget, 10)
+  assert.equal(first.user.role, 'student')
+  assert.ok(!('passwordHash' in first.user))
+  await register(body, 409)
+  const second = await register({ ...body, email: 'second@example.org', clubId: group('Algo Club') }, 201)
+  await call('/auth/login', { method:'POST', body:{ email:body.email, password:'wrong' }, status:401 })
+  const { token } = await call('/auth/login', { method:'POST', body:{ email:body.email, password:body.password } })
+  await call('/me', { status:401 })
+  await call('/admin/users', { token, status:403 })
+  await operator('promote', first.user._id)
+  await operator('promote', first.user._id)
+  assert.equal((await call('/admin/users', { token })).items.length, 2)
+  const goal = await call('/me/goals', { method:'PATCH', token, body:{ dailyGoal:4 } })
+  assert.equal(goal.dailyGoal, 4)
+  assert.equal(goal.weeklyTarget, 10)
+  await call('/me/goals', { method:'PATCH', token, body:{ weeklyTarget:0 }, status:400 })
+  assert.equal((await call('/me', { token:second.token })).dailyGoal, 2)
+  const problem = { title:'Two Sum', url:'https://leetcode.com/problems/two-sum/', platform:'leetcode', topic:'arrays', difficulty:'easy', solvedOn:'2025-03-04' }
+  const create = (body, token, status) => call('/me/problems', { method:'POST', token, body, status })
+  const entry = await create(problem, token, 201)
+  await create({ ...problem, url:problem.url+'description/' }, token, 409)
+  await create(problem, second.token, 201)
+  await create({ ...problem, platform:'codechef' }, token, 400)
+  await create({ ...problem, topic:'unknown' }, token, 400)
+  await create({ ...problem, solvedOn:'2999-01-01' }, token, 400)
+  const path = '/me/problems/' + entry._id
+  await call(path, { method:'PATCH', token:second.token, body:{ title:'Other' }, status:404 })
+  await call(path, { method:'DELETE', token:second.token, status:404 })
+  const updated = await call(path, { method:'PATCH', token, body:{ difficulty:'medium' } })
+  assert.equal(updated.difficulty, 'medium')
+  const extra = await create({ ...problem, url:'https://leetcode.com/problems/other/' }, token, 201)
+  await call('/me/problems/' + extra._id, { method:'PATCH', token, body:{ url:problem.url }, status:409 })
+  await call('/me/problems/' + extra._id, { method:'DELETE', token, status:204 })
+  assert.equal((await call('/me/problems?difficulty=medium&topic=arrays&platform=leetcode', { token })).items.length, 1)
+  assert.equal((await call('/me/problems?difficulty=easy', { token })).items.length, 0)
+  await call(path, { method:'DELETE', token, status:204 })
+  assert.equal((await call('/me/problems', { token })).items.length, 0)
+  assert.equal((await call('/me/problems', { token:second.token })).items.length, 1)
+  const preflight = await fetch(base+'/me/goals', { method:'OPTIONS', headers:{ Origin:env.CLIENT_ORIGIN, 'Access-Control-Request-Method':'PATCH' } })
+  assert.equal(preflight.status,204)
+  assert.match(preflight.headers.get('access-control-allow-headers'), /Authorization/)
+})

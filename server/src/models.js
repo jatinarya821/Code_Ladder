@@ -63,7 +63,7 @@ const problemSchema = new Schema({
   topic: catalogField(catalog.topics),
   difficulty: catalogField(catalog.difficulties),
   solvedOn: { type: String, required: true, validate: validSolveDate },
-}, options)
+}, { ...options, optimisticConcurrency: true })
 problemSchema.index({ userId: 1, canonicalUrl: 1 }, { unique: true })
 problemSchema.index({ userId: 1, solvedOn: -1 })
 problemSchema.index({ solvedOn: 1, userId: 1 })

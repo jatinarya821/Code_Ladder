@@ -59,6 +59,28 @@ table tr > :last-child { padding-right: 22px; }
 .catalog { border-top: 1px solid #e6ebe3; margin-top: 16px; padding-top: 12px; font-size: 14px; }
 .catalog summary { cursor: pointer; color: #275e49; font-weight: 650; }
 .catalog h3 { margin: 12px 0 2px; font-size: 14px; }
+.account-actions, .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.account-actions { margin-left:auto; }
+.primary, .secondary { display:inline-block; font-family:inherit; font-size:14px; font-weight:600; padding:9px 14px; border-radius:8px; border:1px solid #c7d1c8; }
+.primary { color:white; background:#225a43; border-color:#225a43; }
+.secondary { color:#225a43; background:white; }
+button:disabled { opacity:.55; cursor:default; }
+.student-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(230px,1fr); align-items:start; gap:20px; }
+.student-stack, .field-grid { display:grid; gap:16px; }
+.student-card { padding:clamp(18px,3vw,30px); }
+.account-form { max-width:460px; margin:0 auto; }
+.student-card form, .log-filters { margin-top:18px; }
+.student-card label { display:grid; gap:6px; font-size:14px; font-weight:600; min-width:0; }
+.student-card input, .student-card select { width:100%; padding:9px 10px; border:1px solid #becac0; border-radius:7px; font:inherit; background:white; color:inherit; }
+.student-card input:focus-visible, .student-card select:focus-visible { outline:2px solid #378468; }
+.field-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
+.text-action, .solve-title { color:#225a43; text-decoration:underline; text-underline-offset:3px; }
+.text-action { display:inline-block; margin-top:16px; }
+.solve-list { list-style:none; padding:0; margin:12px 0; }
+.solve-list li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e6ebe3; padding:14px 0; overflow-wrap:anywhere; }
+.student-card [role=alert] { color:#942c24; }
+@media(max-width:760px) { .student-grid { grid-template-columns:1fr; } }
+@media(max-width:540px) { .account-actions { margin-left:0; } }
 @media(max-width:760px) {
   .dashboard-grid { grid-template-columns: 1fr; } aside { grid-template-columns: repeat(2,1fr); }
   .activity { padding: 24px; gap: 20px; }

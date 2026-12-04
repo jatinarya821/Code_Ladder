@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { scoring } from '../data/practice'
 
-const apiBase = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api/v1' : '')
+import { apiBase, loadCatalog } from '../api'
 
 export default function ScoringGuide() {
   const [catalog, setCatalog] = useState(null)
@@ -10,11 +10,9 @@ export default function ScoringGuide() {
   useEffect(() => {
     if (!apiBase) return
     const controller = new AbortController()
-    async function loadCatalog() {
+    async function load() {
       try {
-        const response = await fetch(apiBase.replace(/\/$/, '') + '/catalog', { signal: controller.signal })
-        if (!response.ok) throw new Error('Catalog unavailable')
-        const data = await response.json()
+        const data = await loadCatalog(controller.signal)
         if (data.version !== 1 || ![data.platforms, data.topics, data.difficulties].every(Array.isArray)) {
           throw new Error('Unsupported catalog')
         }
@@ -23,7 +21,7 @@ export default function ScoringGuide() {
         if (!controller.signal.aborted) setFailed(true)
       }
     }
-    loadCatalog()
+    load()
     return () => controller.abort()
   }, [])
 

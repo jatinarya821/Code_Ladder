@@ -2,6 +2,9 @@ import express from 'express'
 import mongoose from 'mongoose'
 import { catalog } from './catalog.js'
 import { Group, Problem, User, groupTypes } from './models.js'
+import { admin, auth, member, requireSecret } from './auth.js'
+import { listUsers, personal } from './member.js'
+import { pagination } from './validation.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -9,7 +12,14 @@ app.set('query parser', 'simple')
 const origin = process.env.CLIENT_ORIGIN || 'http://localhost:5173'
 app.use((req, res, next) => {
   res.vary('Origin')
-  if (req.get('Origin') === origin) res.set('Access-Control-Allow-Origin', origin)
+  if (req.get('Origin') === origin) {
+    res.set('Access-Control-Allow-Origin', origin)
+    if (req.method === 'OPTIONS') {
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+      res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS')
+      return res.sendStatus(204)
+    }
+  }
   next()
 })
 
@@ -25,16 +35,9 @@ app.get('/api/v1/health', async (_req, res) => {
 
 app.get('/api/v1/catalog', (_req, res) => res.json(catalog))
 
-function positiveInteger(value) {
-  return typeof value === 'string' && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))
-}
-
 app.get('/api/v1/groups', async (req, res) => {
-  const { type, parentBatchId, page = '1', limit = '20' } = req.query
-  if (!positiveInteger(page) || !positiveInteger(limit) || Number(limit) > 100 ||
-      !Number.isSafeInteger((Number(page) - 1) * Number(limit))) {
-    return res.status(400).json({ error: 'Use a positive page and a limit from 1 to 100.' })
-  }
+  const { type, parentBatchId } = req.query
+  const { page, limit, skip } = pagination(req.query)
   if (type !== undefined && !groupTypes.includes(type)) {
     return res.status(400).json({ error: 'Choose batch, section or club.' })
   }
@@ -45,13 +48,32 @@ app.get('/api/v1/groups', async (req, res) => {
   if (type) filter.type = type
   if (parentBatchId) filter.parentBatchId = parentBatchId
   const items = await Group.find(filter).select('_id type name parentBatchId')
-    .sort({ nameKey: 1, _id: 1 }).skip((Number(page) - 1) * Number(limit)).limit(Number(limit)).lean()
-  res.json({ items, page: Number(page), limit: Number(limit) })
+    .sort({ nameKey: 1, _id: 1 }).skip(skip).limit(limit + 1).lean()
+  res.json({ items: items.slice(0, limit), page, limit, hasMore: items.length > limit })
 })
 
+app.use('/api/v1', express.json({ limit: '16kb' }))
+app.use('/api/v1/auth', auth)
+app.use('/api/v1/me', member, personal)
+app.get('/api/v1/admin/users', member, admin, listUsers)
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }))
-app.use((_err, _req, res, _next) => res.status(503).json({ error: 'Service unavailable.' }))
+app.use((err, _req, res, _next) => {
+  if (err.publicStatus) return res.status(err.publicStatus).json({ error: err.message })
+  if (err.code === 11000) {
+    const message = err.keyPattern?.email ? 'This email is already registered.' : 'This problem is already in your log.'
+    return res.status(409).json({ error: message })
+  }
+  if (err.name === 'VersionError') return res.status(409).json({ error: 'This entry changed. Refresh your list.' })
+  if (err.name === 'ValidationError') {
+    const message = err.errors?.solvedOn ? 'Choose a valid solve date up to today in India.' : 'Check the required fields.'
+    return res.status(400).json({ error: message })
+  }
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' })
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large.' })
+  res.status(503).json({ error: 'Service unavailable.' })
+})
 
+requireSecret()
 let server
 try {
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/code_ladder', {
