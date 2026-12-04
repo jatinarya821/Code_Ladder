@@ -1,14 +1,10 @@
 import mongoose from 'mongoose'
 import { Group, User } from './models.js'
+import { findOrCreateGroup } from './signup-groups.js'
 
 const [command, ...args] = process.argv.slice(2)
 async function ensureGroup(type, name, parentBatchId = null) {
-  name = name.trim()
-  if (!name) throw new Error('Group names must contain text.')
-  const filter = { type, nameKey: name.toLowerCase(), parentBatchId }
-  const group = await Group.findOneAndUpdate(filter, { $setOnInsert: { ...filter, name, active: true } }, {
-    new: true, upsert: true, setDefaultsOnInsert: true,
-  })
+  const group = await findOrCreateGroup(type, name, parentBatchId)
   if (!group.active) throw new Error('That group is archived.')
   return group
 }

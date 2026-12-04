@@ -5,6 +5,7 @@ import { Group, Problem, User, groupTypes } from './models.js'
 import { admin, auth, member, requireSecret } from './auth.js'
 import { listUsers, personal } from './member.js'
 import { pagination } from './validation.js'
+import { provisionSignupGroups } from './signup-groups.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -80,6 +81,7 @@ try {
     serverSelectionTimeoutMS: 5000, bufferCommands: false,
   })
   await Promise.all([Group.createIndexes(), User.createIndexes(), Problem.createIndexes()])
+  await provisionSignupGroups()
   server = app.listen(Number(process.env.PORT || 4000), () => {
     console.log('Code Ladder API listening on port', server.address().port)
   })

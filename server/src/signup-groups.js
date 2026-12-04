@@ -1,0 +1,23 @@
+import { Group } from './models.js'
+
+export async function findOrCreateGroup(type, name, parentBatchId = null) {
+  name = name.trim()
+  if (!name) throw new Error('Group names must contain text.')
+  const filter = { type, nameKey: name.toLowerCase(), parentBatchId }
+  const now = new Date()
+  return Group.findOneAndUpdate(filter, {
+    $setOnInsert: { name, active: true, createdAt: now, updatedAt: now },
+  }, { new: true, upsert: true, timestamps: false })
+}
+
+export async function provisionSignupGroups() {
+  const migrations = Group.db.collection('migrations')
+  const migration = { _id: 'signup-batches-2024-2029-section-a' }
+  if (await migrations.findOne(migration)) return
+
+  for (let year = 2024; year <= 2029; year++) {
+    const batch = await findOrCreateGroup('batch', String(year))
+    if (batch.active) await findOrCreateGroup('section', 'A', batch._id)
+  }
+  await migrations.updateOne(migration, { $setOnInsert: { completedAt: new Date() } }, { upsert: true })
+}

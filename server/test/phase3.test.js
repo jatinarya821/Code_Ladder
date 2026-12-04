@@ -56,12 +56,13 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   await operator('groups', '2028', 'A')
   await operator('groups', '2027', 'B')
   const { items } = await call('/groups')
-  const group = name => items.find(g => g.name === name)._id
-  assert.equal(items.length, 5)
-  const body = { name: 'First', email: 'FIRST@example.org ', password: 'two yellow notebooks', batchId: group('2028'), sectionId: group('A') }
+  const group = (name, parentBatchId = null) => items.find(g => g.name === name && g.parentBatchId === parentBatchId)._id
+  for (let year = 2024; year <= 2029; year++) assert.ok(group('A', group(String(year))))
+  assert.equal(items.length, 14)
+  const body = { name: 'First', email: 'FIRST@example.org ', password: 'two yellow notebooks', batchId: group('2028'), sectionId: group('A', group('2028')) }
   const register = (data, status) => call('/auth/register', { method: 'POST', body: data, status })
   await register({ ...body, role:'admin' }, 400)
-  await register({ ...body, sectionId: group('B') }, 400)
+  await register({ ...body, sectionId: group('B', group('2027')) }, 400)
   const first = await register(body, 201)
   assert.equal(first.user.email, 'first@example.org')
   assert.equal(first.user.dailyGoal, 2)

@@ -36,7 +36,7 @@ Open the URL Vite prints. It proxies `/api/v1` to port 4000. Expand **Platforms 
 | --- | --- |
 | `/api/v1/health` | Returns 200 when MongoDB answers a ping, or 503 if the running API loses database access. |
 | `/api/v1/catalog` | Catalog version, five platforms, seventeen topics and three scored difficulties. Entries use stable keys and display labels. |
-| `/api/v1/groups` | Active groups in an `items` array. Optional filters are `type` (batch, section or club) and `parentBatchId`. Pagination starts at `page=1` and `limit=20`, with a maximum limit of 100. A fresh database returns an empty list. |
+| `/api/v1/groups` | Active groups in an `items` array. Optional filters are `type` (batch, section or club) and `parentBatchId`. Pagination starts at `page=1` and `limit=20`, with a maximum limit of 100. On first startup with this version, the API provisions batches 2024 through 2029 with section A in its configured database. |
 
 For a separately hosted API, set `PORT`, `MONGODB_URI` and `CLIENT_ORIGIN` (the exact frontend origin, without a trailing slash) on the server. Set `VITE_API_BASE_URL` to the API URL ending in `/api/v1` before building the frontend. A frontend-only production build displays the sample dashboard.
 
