@@ -79,6 +79,26 @@ button:disabled { opacity:.55; cursor:default; }
 .solve-list { list-style:none; padding:0; margin:12px 0; }
 .solve-list li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e6ebe3; padding:14px 0; overflow-wrap:anywhere; }
 .student-card [role=alert] { color:#942c24; }
+[data-theme="dark"] { color-scheme:dark; color:#ecf4ed; background:#101b17; }
+[data-theme="dark"] .site-header { background:#16251e; border-color:#354b3e; }
+[data-theme="dark"] .panel { background:#1c2d24; border-color:#3a5041; }
+[data-theme="dark"] .page-heading p, [data-theme="dark"] .panel p,
+[data-theme="dark"] .period span, [data-theme="dark"] .board-foot,
+[data-theme="dark"] .student small { color:#b9cbbd; }
+[data-theme="dark"] thead th { background:#263b2d; color:#c4d5c6; }
+[data-theme="dark"] tbody td, [data-theme="dark"] tbody th,
+[data-theme="dark"] .solve-list li, [data-theme="dark"] .catalog { border-color:#3a5041; }
+[data-theme="dark"] .secondary, [data-theme="dark"] .board-head select,
+[data-theme="dark"] .student-card input, [data-theme="dark"] .student-card select {
+  background:#15251c; color:#ecf4ed; border-color:#526b59;
+}
+[data-theme="dark"] .scoring-link { border-color:#526b59; }
+[data-theme="dark"] .score, [data-theme="dark"] .board-foot button,
+[data-theme="dark"] .catalog summary, [data-theme="dark"] .text-action,
+[data-theme="dark"] .solve-title { color:#bfe8a8; }
+[data-theme="dark"] .student-card [role=alert] { color:#ffa69d; }
+[data-theme="dark"] .avatar, [data-theme="dark"] .medal { color:#202b27; }
+[data-theme="dark"] .skip:focus { background:#16251e; }
 @media(max-width:760px) { .student-grid { grid-template-columns:1fr; } }
 @media(max-width:540px) { .account-actions { margin-left:0; } }
 @media(max-width:760px) {

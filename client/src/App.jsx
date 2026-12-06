@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { api } from './api'
 import AccountForm from './components/AccountForm'
 import StudentDashboard from './components/StudentDashboard'
@@ -40,6 +40,15 @@ const currentHash = () => window.location.hash
 
 export default function App() {
   const hash = useSyncExternalStore(subscribe, currentHash)
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem('code-ladder-theme') === 'dark' }
+    catch { return false }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
+    try { localStorage.setItem('code-ladder-theme', darkMode ? 'dark' : 'light') }
+    catch { /* The theme still works for this visit when storage is unavailable. */ }
+  }, [darkMode])
   const [session, setSession] = useState(null)
   const [notice, setNotice] = useState('')
   const token = session?.token
@@ -70,7 +79,7 @@ export default function App() {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
     }}>Skip to dashboard</a>
-    <Header user={session?.user} signOut={signOut} />
+    <Header user={session?.user} signOut={signOut} darkMode={darkMode} toggleTheme={() => setDarkMode(value => !value)} />
     <div id="main-content" tabIndex="-1">
       {accountPage ? session
         ? <StudentDashboard user={session.user} request={request} onUser={user => setSession(prev => prev && ({ ...prev, user }))} />

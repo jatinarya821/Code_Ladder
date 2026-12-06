@@ -1,4 +1,4 @@
-export default function Header({ user, signOut }) {
+export default function Header({ user, signOut, darkMode, toggleTheme }) {
   return <header className="site-header">
     <div className="frame header-row">
       <a className="brand" href="#overview" aria-label="Code Ladder overview">
@@ -10,6 +10,9 @@ export default function Header({ user, signOut }) {
         <a href="#leaderboard">Leaderboard</a>
       </nav>
       <div className="account-actions">
+        <button type="button" className="secondary theme-toggle" onClick={toggleTheme} aria-pressed={darkMode}>
+          {darkMode ? 'Light mode' : 'Dark mode'}
+        </button>
         <a className="scoring-link" href="#scoring">Scoring guide</a>
         <a className="primary" href={user ? '#me' : '#signin'}>{user ? 'My practice' : 'Sign in'}</a>
         {user && <button className="secondary" onClick={signOut}>Sign out</button>}
