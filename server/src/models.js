@@ -17,6 +17,8 @@ const groupSchema = new Schema({
     validate(value) { return value == null || this.type === 'section' },
   },
   active: { type: Boolean, default: true, required: true },
+  pendingReferences: { type: Number, default: 0, min: 0 },
+  deleting: { type: Boolean, default: false },
 }, options)
 groupSchema.pre('validate', function () {
   this.nameKey = this.name?.toLowerCase()

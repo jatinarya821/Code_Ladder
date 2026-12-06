@@ -79,6 +79,15 @@ button:disabled { opacity:.55; cursor:default; }
 .solve-list { list-style:none; padding:0; margin:12px 0; }
 .solve-list li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #e6ebe3; padding:14px 0; overflow-wrap:anywhere; }
 .student-card [role=alert] { color:#942c24; }
+.summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:12px; margin:18px 0; }
+.summary-grid > div { background:#f3f7f1; border-radius:9px; padding:14px; display:grid; gap:8px; }
+.summary-grid span { font-size:13px; }
+.summary-grid strong { font-size:22px; }
+.progress-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; }
+.progress-charts h3 { font-size:15px; }
+.chart-row { display:grid; grid-template-columns:minmax(95px,1fr) minmax(55px,1fr) 25px; gap:8px; align-items:center; font-size:12px; margin-top:8px; }
+.chart-row meter { width:100%; accent-color:#327a57; }
+[data-theme="dark"] .summary-grid > div { background:#263b2d; }
 [data-theme="dark"] { color-scheme:dark; color:#ecf4ed; background:#101b17; }
 [data-theme="dark"] .site-header { background:#16251e; border-color:#354b3e; }
 [data-theme="dark"] .panel { background:#1c2d24; border-color:#3a5041; }

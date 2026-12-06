@@ -1,35 +1,17 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { api } from './api'
+import { api, loadCatalog, useRequest } from './api'
 import AccountForm from './components/AccountForm'
 import StudentDashboard from './components/StudentDashboard'
 import Header from './components/Header'
-import WeeklyActivity from './components/WeeklyActivity'
-import Leaderboard from './components/Leaderboard'
-import ScoringGuide from './components/ScoringGuide'
-import { scoring, students } from './data/practice'
+import Community from './components/Community'
+import Admin from './components/Admin'
+import { PublicProfile } from './components/Progress'
 import './App.css'
 
-function DifficultyBreakdown() {
-  const solves = students.flatMap(student => [...student.days.join('')])
-  const counts = scoring.map(level => ({ ...level, count: solves.filter(key => key === level.key).length }))
-  return <section className="panel side-card" aria-labelledby="difficulty-title">
-    <h2 id="difficulty-title">Difficulty breakdown</h2><p>This week’s solved problems</p>
-    <div className="distribution" aria-hidden="true">{counts.map(({ key, count }) =>
-      <i key={key} className={'dot-' + key} style={{ flex: count }} />)}</div>
-    <dl className="difficulty-list compact">{counts.map(({ key, label, count }) =>
-      <div key={key}><dt><i className={'difficulty dot-' + key} />{label}</dt><dd>{count}</dd></div>)}</dl>
-  </section>
-}
-
-function Community() {
-  return <main id="overview" className="frame">
-      <div className="page-heading"><div><h1>Community dashboard</h1>
-        <p>Explore coding activity and compare progress across your batch, section or club.</p></div>
-        <div className="period"><strong>16–22 Nov 2026</strong><span>Sample week</span></div>
-      </div>
-      <WeeklyActivity />
-      <div className="dashboard-grid"><Leaderboard /><aside><DifficultyBreakdown /><ScoringGuide /></aside></div>
-  </main>
+function ProfilePage({ id }) {
+  const catalog = useRequest(loadCatalog, 'catalog')
+  if (catalog.data) return <PublicProfile id={id} catalog={catalog.data} />
+  return <main className="frame">{catalog.error ? <><p role="alert">{catalog.error}</p><button className="secondary" onClick={catalog.retry}>Retry</button></> : <p>Loading profile…</p>}</main>
 }
 
 function subscribe(callback) {
@@ -63,7 +45,8 @@ export default function App() {
       throw err
     }
   }, [token])
-  const accountPage = ['#signin', '#signup', '#me'].includes(hash)
+  const accountPage = ['#signin', '#signup', '#me', '#admin'].includes(hash)
+  const profileId = hash.startsWith('#profile/') ? hash.slice(9) : ''
   function signedIn(data) {
     setSession(data)
     setNotice('')
@@ -81,8 +64,8 @@ export default function App() {
     }}>Skip to dashboard</a>
     <Header user={session?.user} signOut={signOut} darkMode={darkMode} toggleTheme={() => setDarkMode(value => !value)} />
     <div id="main-content" tabIndex="-1">
-      {accountPage ? session
-        ? <StudentDashboard user={session.user} request={request} onUser={user => setSession(prev => prev && ({ ...prev, user }))} />
+      {profileId ? <ProfilePage id={profileId} /> : accountPage ? session
+        ? hash === '#admin' ? <Admin request={request} /> : <StudentDashboard user={session.user} request={request} onUser={user => setSession(prev => prev && ({ ...prev, user }))} />
         : <AccountForm key={hash} register={hash === '#signup'} onSession={signedIn} notice={notice} />
         : <Community />}
     </div>

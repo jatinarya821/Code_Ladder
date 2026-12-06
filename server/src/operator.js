@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { Group, User } from './models.js'
 import { findOrCreateGroup } from './signup-groups.js'
+import { reserveGroups } from './group-reservations.js'
 
 const [command, ...args] = process.argv.slice(2)
 async function ensureGroup(type, name, parentBatchId = null) {
@@ -24,7 +25,7 @@ try {
   } else if (command === 'groups') {
     await Group.createIndexes()
     const batch = await ensureGroup('batch', args[0])
-    await ensureGroup('section', args[1], batch._id)
+    await reserveGroups([{ _id: batch._id, type: 'batch' }], () => ensureGroup('section', args[1], batch._id))
     if (args[2]) await ensureGroup('club', args[2])
     console.log('Registration groups are ready.')
   }

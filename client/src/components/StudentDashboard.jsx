@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { categories, loadCatalog, useRequest } from '../api'
 import GoalForm from './GoalForm'
 import ProblemForm, { Choices } from './ProblemForm'
+import Progress from './Progress'
 
 function PracticeLog({ request, catalog, revision, onEdit, onDeleted }) {
   const [filters, setFilters] = useState({})
@@ -80,12 +81,13 @@ export default function StudentDashboard({ user, request, onUser }) {
       {catalog.error && <button className="secondary" onClick={catalog.retry}>Retry catalog</button>}
       {!catalog.error && !catalog.data && <p>Loading catalog…</p>}
       {catalog.data && <>
+        <Progress request={request} revision={revision} catalog={catalog.data} />
         <ProblemForm key={entry?._id || 'new'} entry={entry} catalog={catalog.data} request={request}
           onCancel={() => setEntry(null)} onSaved={message => { setEntry(null); refresh(message) }} />
         {notice && <p role="status">{notice}</p>}
         <PracticeLog request={request} catalog={catalog.data} revision={revision} onEdit={edit}
           onDeleted={id => { if (entry?._id === id) setEntry(null); refresh('Problem deleted.') }} />
       </>}
-    </div><GoalForm user={user} request={request} onSave={onUser} /></div>
+    </div><GoalForm user={user} request={request} onSave={updated => { onUser(updated); refresh('Goals saved.') }} /></div>
   </main>
 }

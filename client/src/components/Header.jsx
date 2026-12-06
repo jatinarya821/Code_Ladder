@@ -14,6 +14,8 @@ export default function Header({ user, signOut, darkMode, toggleTheme }) {
           {darkMode ? 'Light mode' : 'Dark mode'}
         </button>
         <a className="scoring-link" href="#scoring">Scoring guide</a>
+        {user && <a className="scoring-link" href={'#profile/' + user._id}>My public profile</a>}
+        {user?.role === 'admin' && <a className="scoring-link" href="#admin">Admin</a>}
         <a className="primary" href={user ? '#me' : '#signin'}>{user ? 'My practice' : 'Sign in'}</a>
         {user && <button className="secondary" onClick={signOut}>Sign out</button>}
       </div>

@@ -8,6 +8,19 @@ import { promisify } from 'node:util'
 import test from 'node:test'
 import mongoose from 'mongoose'
 import { problemUrl } from '../src/problem-url.js'
+import { summarize, weekStart } from '../src/progress.js'
+
+test('progress uses India calendar dates and Monday weeks', () => {
+  assert.equal(weekStart('2026-12-07'), '2026-12-07')
+  assert.equal(weekStart('2026-12-06'), '2026-11-30')
+  const entries = ['2026-12-01', '2026-12-02', '2026-12-05', '2026-12-06'].map(solvedOn => ({ solvedOn, topic:'arrays', difficulty:'easy' }))
+  const result = summarize(entries, '2026-12-07')
+  assert.equal(result.currentStreak, 2)
+  assert.equal(result.longestStreak, 2)
+  assert.equal(result.weekly, 0)
+  assert.equal(result.topics.arrays, 4)
+  assert.equal(summarize(entries, '2026-12-08').currentStreak, 0)
+})
 
 test('platform aliases preserve the exercise identity', () => {
   const same = (platform, a, b) => assert.equal(problemUrl(a, platform).canonicalUrl, problemUrl(b, platform).canonicalUrl)
@@ -86,8 +99,35 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   const problem = { title:'Two Sum', url:'https://leetcode.com/problems/two-sum/', platform:'leetcode', topic:'arrays', difficulty:'easy', solvedOn:'2025-03-04' }
   const create = (body, token, status) => call('/me/problems', { method:'POST', token, body, status })
   const entry = await create(problem, token, 201)
+  assert.equal((await call('/me/dashboard', { token })).total, 1)
   await create({ ...problem, url:problem.url+'description/' }, token, 409)
   await create(problem, second.token, 201)
+  const ranking = await call('/leaderboards?period=all')
+  assert.equal(ranking.items.length, 2)
+  assert.deepEqual(ranking.items.map(row => row.rank), [1, 1])
+  const publicProfile = await call('/profiles/' + first.user._id)
+  assert.equal(publicProfile.total, 1)
+  assert.ok(!('email' in publicProfile))
+  await call('/admin/groups', { token:second.token, status:403 })
+  const club = await call('/admin/groups', { method:'POST', token, body:{ type:'club', name:'Test club' }, status:201 })
+  await call('/admin/groups/' + club._id, { method:'PATCH', token, body:{ active:false } })
+  assert.ok(!(await call('/groups?type=club')).items.some(g => g._id === club._id))
+  const usedBatch = '/admin/groups/' + group('2028')
+  const usedSection = '/admin/groups/' + group('A', group('2028'))
+  const batchUsage = await call(usedBatch + '/usage', { token })
+  assert.equal(batchUsage.members, 2)
+  assert.equal(batchUsage.sections, 1)
+  await call(usedBatch, { method:'DELETE', token, status:409 })
+  await call(usedSection, { method:'DELETE', token, status:409 })
+  await call('/admin/groups/' + club._id, { method:'DELETE', token:second.token, status:403 })
+  await call('/admin/groups/' + club._id, { method:'DELETE', token, status:204 })
+  await call('/admin/groups/' + club._id + '/usage', { token, status:404 })
+  const unused = await call('/admin/groups', { method:'POST', token, body:{ type:'batch', name:'Unused' }, status:201 })
+  const reservation = db.collection('groups')
+  await reservation.updateOne({ _id: new mongoose.Types.ObjectId(unused._id) }, { $set:{ pendingReferences:1 } })
+  await call('/admin/groups/' + unused._id, { method:'DELETE', token, status:409 })
+  await reservation.updateOne({ _id: new mongoose.Types.ObjectId(unused._id) }, { $set:{ pendingReferences:0 } })
+  await call('/admin/groups/' + unused._id, { method:'DELETE', token, status:204 })
   await create({ ...problem, platform:'codechef' }, token, 400)
   await create({ ...problem, topic:'unknown' }, token, 400)
   await create({ ...problem, solvedOn:'2999-01-01' }, token, 400)

@@ -1,4 +1,5 @@
 import { Group } from './models.js'
+import { reserveGroups } from './group-reservations.js'
 
 export async function findOrCreateGroup(type, name, parentBatchId = null) {
   name = name.trim()
@@ -17,7 +18,7 @@ export async function provisionSignupGroups() {
 
   for (let year = 2024; year <= 2029; year++) {
     const batch = await findOrCreateGroup('batch', String(year))
-    if (batch.active) await findOrCreateGroup('section', 'A', batch._id)
+    if (batch.active) await reserveGroups([{ _id: batch._id, type: 'batch' }], () => findOrCreateGroup('section', 'A', batch._id))
   }
   await migrations.updateOne(migration, { $setOnInsert: { completedAt: new Date() } }, { upsert: true })
 }

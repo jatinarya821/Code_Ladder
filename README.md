@@ -1,6 +1,6 @@
 # Code Ladder
 
-Code Ladder is a coding practice tracker for students. The React dashboard shows an archived sample week, weekly activity and rankings by batch, section and club. The scoring guide loads the supported platforms, topics and difficulty weights from the Express API.
+Code Ladder is a coding practice tracker for students. The React dashboard shows weekly activity and rankings by batch, section and club from saved problems. The scoring guide loads the supported platforms, topics and difficulty weights from the Express API.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ For a separately hosted API, set `PORT`, `MONGODB_URI` and `CLIENT_ORIGIN` (the 
 
 From `server/`, run `npm run add-groups -- "2028" "A" "Algo Club"` to provision registration choices. Substitute your actual batch, section and optional club. Repeat for other sections. The command uses the configured database and reuses existing groups. Public registration requires an active batch and one of its sections.
 
-Choose **Sign in → Create a student account**. The personal dashboard supports logging, filtering, editing and deleting solved problems and updating daily and weekly targets. The one-hour bearer token is held in React memory. Signing out or reloading the page clears the local session. The community leaderboard still displays the archived example week.
+Choose **Sign in → Create a student account**. The personal dashboard supports logging, filtering, editing and deleting solved problems and updating daily and weekly targets. The one-hour bearer token is held in React memory. Signing out or reloading the page clears the local session. Progress, streaks, charts and the leaderboard are calculated from saved entries.
 
 All routes below start with `/api/v1`. Protected routes accept `Authorization: Bearer <token>`.
 
@@ -55,6 +55,10 @@ All routes below start with `/api/v1`. Protected routes accept `Authorization: B
 | `GET /me/problems`, `POST /me/problems` | List or record your solves. List filters are platform, topic and difficulty, with page and limit. |
 | `PATCH /me/problems/:id`, `DELETE /me/problems/:id` | Change or remove one of your entries. |
 | `GET /admin/users` | List accounts with an authenticated Admin role. |
+| `GET /me/dashboard` | Personal totals, goal progress, streaks and topic/difficulty counts. |
+| `GET /community`, `GET /leaderboards`, `GET /profiles/:userId` | Public weekly activity, ranked students and profile statistics. |
+| `GET /admin/problems`, `DELETE /admin/problems/:id` | Review or remove a problem as an admin. |
+| `GET /admin/groups`, `POST /admin/groups`, `PATCH /admin/groups/:id`, `DELETE /admin/groups/:id` | List, create, rename, archive, restore or delete unused groups as an admin. |
 
 To create the first admin, register normally, verify the account and its ID directly in the target database, then run `npm run promote-admin -- <userId>` from `server/` with operator database access. Sign in again to refresh the displayed role. The API checks the current database role on every admin request.
 

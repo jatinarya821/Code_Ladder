@@ -1,43 +1,43 @@
-import { useState } from 'react'
-import { rankStudents, students } from '../data/practice'
-
-const groupTypes = [['batch', 'Batch'], ['section', 'Section'], ['club', 'Club']]
+import { useCallback, useState } from 'react'
+import { api, loadGroups, useRequest } from '../api'
 
 export default function Leaderboard() {
-  const [group, setGroup] = useState('all')
-  const [expanded, setExpanded] = useState(false)
-  const ranked = rankStudents(group)
-  const visible = expanded ? ranked : ranked.slice(0, 5)
-
-  function changeGroup(event) {
-    setGroup(event.target.value)
-    setExpanded(false)
-  }
-
+  const [group, setGroup] = useState('')
+  const [period, setPeriod] = useState('weekly')
+  const [page, setPage] = useState(1)
+  const groups = useRequest(loadGroups, 'groups')
+  const search = new URLSearchParams({ period, page, limit: 10, ...(group ? { groupId: group } : {}) }).toString()
+  const load = useCallback(signal => api('/leaderboards?' + search, { signal }), [search])
+  const result = useRequest(load, search)
   return <section id="leaderboard" className="panel board" aria-labelledby="board-title">
-    <div className="board-head">
-      <div><h2 id="board-title">Leaderboard</h2><p>Ranked by points earned this week</p></div>
-      <select value={group} onChange={changeGroup} aria-label="Filter leaderboard by group">
-        <option value="all">All students</option>
-        {groupTypes.map(([field, label]) => <optgroup label={label} key={field}>
-          {[...new Set(students.map(student => student[field]))].sort().map(value =>
-            <option value={field + ':' + value} key={value}>{field === 'club' ? value : label + ' ' + value}</option>)}
-        </optgroup>)}
-      </select>
+    <div className="board-head"><div><h2 id="board-title">Leaderboard</h2><p>Ranked by points</p></div>
+      <div className="actions">
+        <select aria-label="Leaderboard period" value={period} onChange={e => { setPeriod(e.target.value); setPage(1) }}>
+          <option value="weekly">This week</option><option value="all">All time</option>
+        </select>
+        <select aria-label="Filter leaderboard by group" value={group} onChange={e => { setGroup(e.target.value); setPage(1) }}>
+          <option value="">All students</option>
+          {['batch', 'section', 'club'].map(type => <optgroup label={type[0].toUpperCase() + type.slice(1)} key={type}>
+            {groups.data?.filter(g => g.type === type).map(g => <option key={g._id} value={g._id}>
+              {g.name}{g.type === 'section' ? ' · ' + (groups.data.find(b => b._id === g.parentBatchId)?.name || 'Batch') : ''}
+            </option>)}</optgroup>)}
+        </select>
+      </div>
     </div>
-    <table><caption className="sr-only">Weekly student rankings</caption>
+    {groups.error && <div className="board-foot" role="alert">Groups could not be loaded. <button onClick={groups.retry}>Retry</button></div>}
+    {result.error && <div className="board-foot" role="alert">{result.error} <button onClick={result.retry}>Retry</button></div>}
+    {!result.error && !result.data && <p className="board-foot">Loading rankings…</p>}
+    {result.data && <><table><caption className="sr-only">Student rankings</caption>
       <thead><tr><th scope="col">Rank</th><th scope="col">Student</th><th scope="col">Solved</th><th scope="col">Points</th></tr></thead>
-      <tbody>{visible.map(student => <tr key={student.name}>
-        <td><span className={'rank ' + (student.rank <= 3 ? 'medal medal-' + student.rank : '')}>{student.rank}</span></td>
-        <th scope="row"><div className="student"><span className={'avatar ' + student.color} aria-hidden="true">{student.name.split(' ').map(part => part[0]).join('')}</span>
-          <span>{student.name}<small>Batch {student.batch} · Section {student.section}</small></span></div></th>
-        <td>{student.solved}</td><td className="score">{student.points}</td>
+      <tbody>{result.data.items.map(row => <tr key={row.id}>
+        <td>{row.rank}</td><th scope="row"><a className="solve-title" href={'#profile/' + row.id}>{row.name}</a></th>
+        <td>{row.solved}</td><td className="score">{row.points}</td>
       </tr>)}</tbody>
     </table>
-    <div className="board-foot"><span aria-live="polite">{visible.length} of {ranked.length} students</span>
-      {ranked.length > 5 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {expanded ? 'Show top 5' : 'View all students'} <span aria-hidden="true">{expanded ? '↑' : '↓'}</span>
-      </button>}
-    </div>
+    {!result.data.items.length && <p className="board-foot">No students in this group yet.</p>}
+    <div className="board-foot actions"><span>{result.data.total} students</span>
+      <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+      <span>Page {page}</span><button disabled={!result.data.hasMore} onClick={() => setPage(page + 1)}>Next</button>
+    </div></>}
   </section>
 }

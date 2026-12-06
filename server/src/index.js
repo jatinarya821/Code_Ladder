@@ -6,6 +6,8 @@ import { admin, auth, member, requireSecret } from './auth.js'
 import { listUsers, personal } from './member.js'
 import { pagination } from './validation.js'
 import { provisionSignupGroups } from './signup-groups.js'
+import { community, dashboard, leaderboard, profile } from './progress.js'
+import { adminRoutes } from './admin.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -35,6 +37,9 @@ app.get('/api/v1/health', async (_req, res) => {
 })
 
 app.get('/api/v1/catalog', (_req, res) => res.json(catalog))
+app.get('/api/v1/community', community)
+app.get('/api/v1/leaderboards', leaderboard)
+app.get('/api/v1/profiles/:userId', profile)
 
 app.get('/api/v1/groups', async (req, res) => {
   const { type, parentBatchId } = req.query
@@ -45,7 +50,7 @@ app.get('/api/v1/groups', async (req, res) => {
   if (parentBatchId !== undefined && !mongoose.isObjectIdOrHexString(parentBatchId)) {
     return res.status(400).json({ error: 'Invalid parentBatchId.' })
   }
-  const filter = { active: true }
+  const filter = { active: true, deleting: { $ne: true } }
   if (type) filter.type = type
   if (parentBatchId) filter.parentBatchId = parentBatchId
   const items = await Group.find(filter).select('_id type name parentBatchId')
@@ -55,13 +60,15 @@ app.get('/api/v1/groups', async (req, res) => {
 
 app.use('/api/v1', express.json({ limit: '16kb' }))
 app.use('/api/v1/auth', auth)
+app.get('/api/v1/me/dashboard', member, dashboard)
 app.use('/api/v1/me', member, personal)
 app.get('/api/v1/admin/users', member, admin, listUsers)
+app.use('/api/v1/admin', member, admin, adminRoutes)
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }))
 app.use((err, _req, res, _next) => {
   if (err.publicStatus) return res.status(err.publicStatus).json({ error: err.message })
   if (err.code === 11000) {
-    const message = err.keyPattern?.email ? 'This email is already registered.' : 'This problem is already in your log.'
+    const message = err.keyPattern?.email ? 'This email is already registered.' : err.keyPattern?.nameKey ? 'This group already exists.' : 'This problem is already in your log.'
     return res.status(409).json({ error: message })
   }
   if (err.name === 'VersionError') return res.status(409).json({ error: 'This entry changed. Refresh your list.' })

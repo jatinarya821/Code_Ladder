@@ -3,8 +3,9 @@ import { promisify } from 'node:util'
 import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import { Router } from 'express'
-import { Group, User } from './models.js'
+import { User } from './models.js'
 import { fail, fields, textField } from './validation.js'
+import { reserveGroups } from './group-reservations.js'
 
 const derive = promisify(scrypt)
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
@@ -49,15 +50,16 @@ auth.post('/register', async (req, res) => {
   if (![batchId, sectionId, ...(clubId === null ? [] : [clubId])].every(id => mongoose.isObjectIdOrHexString(id))) {
     fail(400, 'Choose valid groups.')
   }
-  const [batch, section, club] = await Promise.all([
-    Group.exists({ _id: batchId, type: 'batch', active: true }),
-    Group.exists({ _id: sectionId, type: 'section', parentBatchId: batchId, active: true }),
-    clubId ? Group.exists({ _id: clubId, type: 'club', active: true }) : true,
-  ])
-  if (!batch || !section || !club) fail(400, 'Choose an active batch, a section in that batch, and an available club.')
   const salt = randomBytes(16).toString('hex')
   const hash = await derive(password, salt, 32, options)
-  const user = await User.create({ name, email, batchId, sectionId, clubId, passwordHash: 's1:' + salt + ':' + hash.toString('hex') })
+  const filters = [
+    { _id: batchId, type: 'batch' },
+    { _id: sectionId, type: 'section', parentBatchId: batchId },
+    ...(clubId ? [{ _id: clubId, type: 'club' }] : []),
+  ]
+  const user = await reserveGroups(filters, () => User.create({
+    name, email, batchId, sectionId, clubId, passwordHash: 's1:' + salt + ':' + hash.toString('hex'),
+  }))
   res.status(201).json(session(user))
 })
 
