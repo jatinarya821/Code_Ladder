@@ -1,5 +1,6 @@
+@import '@fontsource-variable/dm-sans';
 * { box-sizing: border-box; }
-:root { font-family: 'Inter', 'Segoe UI', sans-serif; color: #202b27; background: #f6f7f3; font-synthesis: none; }
+:root { font-family: 'DM Sans Variable', 'Segoe UI', sans-serif; color: #192d23; background: #f6f7f3; font-synthesis: none; }
 body { margin: 0; min-width: 280px; }
 h1, h2, p, dl, dd { margin: 0; }
 a { color: inherit; text-decoration: none; }

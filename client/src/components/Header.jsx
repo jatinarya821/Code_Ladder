@@ -1,4 +1,4 @@
-export default function Header({ user, signOut, darkMode, toggleTheme }) {
+export default function Header({ user, signOut, darkMode, toggleTheme, hash }) {
   return <header className="site-header">
     <div className="frame header-row">
       <a className="brand" href="#overview" aria-label="Code Ladder overview">
@@ -6,17 +6,22 @@ export default function Header({ user, signOut, darkMode, toggleTheme }) {
         Code Ladder
       </a>
       <nav aria-label="Dashboard sections">
-        <a href="#overview">Overview</a>
-        <a href="#leaderboard">Leaderboard</a>
+        <a className="nav-link" href="#overview" aria-current={!hash || hash === '#overview' ? 'page' : undefined}>Overview</a>
+        <a className="nav-link" href="#leaderboard" aria-current={hash === '#leaderboard' ? 'location' : undefined}>Leaderboard</a>
       </nav>
       <div className="account-actions">
-        <button type="button" className="secondary theme-toggle" onClick={toggleTheme} aria-pressed={darkMode}>
-          {darkMode ? 'Light mode' : 'Dark mode'}
+        <button type="button" className="secondary theme-toggle" onClick={toggleTheme}
+          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+          <span aria-hidden="true">{darkMode ? '☀' : '☾'}</span>
         </button>
-        <a className="scoring-link" href="#scoring">Scoring guide</a>
-        {user && <a className="scoring-link" href={'#profile/' + user._id}>My public profile</a>}
-        {user?.role === 'admin' && <a className="scoring-link" href="#admin">Admin</a>}
-        <a className="primary" href={user ? '#me' : '#signin'}>{user ? 'My practice' : 'Sign in'}</a>
+        <a className="nav-link" href="#scoring" aria-current={hash === '#scoring' ? 'location' : undefined}>Scoring guide</a>
+        {user && <a className="nav-link" href={'#profile/' + user._id} aria-current={hash === '#profile/' + user._id ? 'page' : undefined}>My public profile</a>}
+        {user?.role === 'admin' && <a className="nav-link" href="#admin" aria-current={hash === '#admin' ? 'page' : undefined}>Admin</a>}
+        <a className="nav-link account-link" href={user ? '#me' : '#signin'} aria-current={user ? (hash === '#me' ? 'page' : undefined) : (hash === '#signin' || hash === '#signup' ? 'page' : undefined)}>
+          {!user && <span className="profile-icon" aria-hidden="true" />}
+          {user ? 'My practice' : 'Sign in'}
+        </a>
         {user && <button className="secondary" onClick={signOut}>Sign out</button>}
       </div>
     </div>

@@ -62,7 +62,7 @@ export default function App() {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
     }}>Skip to dashboard</a>
-    <Header user={session?.user} signOut={signOut} darkMode={darkMode} toggleTheme={() => setDarkMode(value => !value)} />
+    <Header user={session?.user} signOut={signOut} darkMode={darkMode} toggleTheme={() => setDarkMode(value => !value)} hash={hash} />
     <div id="main-content" tabIndex="-1">
       {profileId ? <ProfilePage id={profileId} /> : accountPage ? session
         ? hash === '#admin' ? <Admin request={request} /> : <StudentDashboard user={session.user} request={request} onUser={user => setSession(prev => prev && ({ ...prev, user }))} />
