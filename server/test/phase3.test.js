@@ -37,9 +37,11 @@ test('platform aliases preserve the exercise identity', () => {
 test('registration, role checks, independent logs and goals', { timeout: 60000 }, async t => {
   const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..')
   const dbName = 'code_ladder_test_' + randomUUID().replaceAll('-', '')
-  const uri = 'mongodb://127.0.0.1:27017/' + dbName
-  const env = { ...process.env, MONGODB_URI: uri, JWT_SECRET: randomBytes(32).toString('hex'), PORT: '0', CLIENT_ORIGIN: 'http://localhost:5173' }
-  const client = new mongoose.mongo.MongoClient(uri, { serverSelectionTimeoutMS: 3000 })
+  const uri = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/?replicaSet=rs0'
+  const testUri = new URL(uri)
+  testUri.pathname = '/' + dbName
+  const env = { ...process.env, MONGODB_URI: testUri.toString(), JWT_SECRET: randomBytes(32).toString('hex'), PORT: '0', CLIENT_ORIGIN: 'http://localhost:5173' }
+  const client = new mongoose.mongo.MongoClient(testUri.toString(), { serverSelectionTimeoutMS: 3000 })
   await client.connect()
   const db = client.db(dbName)
   t.after(async () => { try { await db.dropDatabase() } finally { await client.close() } })
@@ -128,6 +130,45 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   await call('/admin/groups/' + unused._id, { method:'DELETE', token, status:409 })
   await reservation.updateOne({ _id: new mongoose.Types.ObjectId(unused._id) }, { $set:{ pendingReferences:0 } })
   await call('/admin/groups/' + unused._id, { method:'DELETE', token, status:204 })
+  // Racing a registration with section deletion must never create a dangling reference.
+  const raceBatch = await call('/admin/groups', { method:'POST', token, body:{ type:'batch', name:'Race batch' }, status:201 })
+  const raceSection = await call('/admin/groups', { method:'POST', token, body:{ type:'section', name:'Race section', parentBatchId:raceBatch._id }, status:201 })
+  const raceBody = { ...body, email:'race@example.org', batchId:raceBatch._id, sectionId:raceSection._id }
+  const [signupResponse, deleteResponse] = await Promise.all([
+    fetch(base + '/auth/register', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(raceBody) }),
+    fetch(base + '/admin/groups/' + raceSection._id, { method:'DELETE', headers:{ Authorization:'Bearer ' + token } }),
+  ])
+  assert.ok([201, 400].includes(signupResponse.status), 'Unexpected signup status: ' + signupResponse.status)
+  assert.ok([204, 409].includes(deleteResponse.status), 'Unexpected deletion status: ' + deleteResponse.status)
+  const raceUser = await db.collection('users').findOne({ email:'race@example.org' })
+  const remainingSection = await db.collection('groups').findOne({ _id:new mongoose.Types.ObjectId(raceSection._id) })
+  assert.ok(!raceUser || remainingSection, 'Registered account must not reference a deleted section')
+  assert.equal(Boolean(raceUser), signupResponse.status === 201)
+  assert.equal(!remainingSection, deleteResponse.status === 204)
+
+  const parent = await call('/admin/groups', { method:'POST', token, body:{ type:'batch', name:'Parent race' }, status:201 })
+  const [createSectionResponse, deleteParentResponse] = await Promise.all([
+    fetch(base + '/admin/groups', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token }, body:JSON.stringify({ type:'section', name:'Concurrent', parentBatchId:parent._id }) }),
+    fetch(base + '/admin/groups/' + parent._id, { method:'DELETE', headers:{ Authorization:'Bearer ' + token } }),
+  ])
+  assert.ok([201, 400].includes(createSectionResponse.status))
+  assert.ok([204, 409].includes(deleteParentResponse.status))
+  const parentId = new mongoose.Types.ObjectId(parent._id)
+  const childCount = await reservation.countDocuments({ parentBatchId:parentId })
+  const parentExists = await reservation.findOne({ _id:parentId })
+  assert.ok(!childCount || parentExists, 'Section must not reference a deleted batch')
+  assert.equal(childCount === 1, createSectionResponse.status === 201)
+  assert.equal(!parentExists, deleteParentResponse.status === 204)
+
+  // An interrupted transaction must leave no persistent reservation or account.
+  const interrupted = client.startSession()
+  interrupted.startTransaction()
+  const raceId = new mongoose.Types.ObjectId(raceBatch._id)
+  await reservation.updateOne({ _id:raceId }, { $inc:{ pendingReferences:1 } }, { session:interrupted })
+  await interrupted.abortTransaction()
+  await interrupted.endSession()
+  assert.equal((await reservation.findOne({ _id:raceId })).pendingReferences, 0)
+
   await create({ ...problem, platform:'codechef' }, token, 400)
   await create({ ...problem, topic:'unknown' }, token, 400)
   await create({ ...problem, solvedOn:'2999-01-01' }, token, 400)

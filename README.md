@@ -4,7 +4,7 @@ Code Ladder is a coding practice tracker for students. The React dashboard shows
 
 ## Run locally
 
-Use Node.js 22.13 or newer and a running MongoDB instance. From the project root, open two terminals.
+Use Node.js 22.13 or newer and a MongoDB replica set (or Atlas cluster). Transactions are required for safe registration and group deletion; a standalone MongoDB server is not sufficient. From the project root, open two terminals.
 
 **Terminal 1 — Express API**
 
@@ -16,11 +16,28 @@ npm run dev
 
 Before starting the API, set `JWT_SECRET` in the ignored `server/.env` file. Generate a signing secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. On Render, set a separate secret under the same name before deploying.
 
-The API defaults to port 4000 and the local database `mongodb://127.0.0.1:27017/code_ladder`. To use Atlas, set `MONGODB_URI` in `server/.env`. Include the application database name in the URI. On startup the service connects and creates the indexes for users, problems and groups before accepting requests. Use `npm start` to run without watch mode.
+The API defaults to port 4000. Set `MONGODB_URI` to a replica-set database. To use Atlas, set `MONGODB_URI` in `server/.env`. Include the application database name in the URI. On startup the service connects and creates the indexes for users, problems and groups before accepting requests. Use `npm start` to run without watch mode.
+
+**Optional: start a separate local replica set on Windows**
+
+If MongoDB is installed as a standalone server, leave it running and start a separate replica set with its own data directory. In a new PowerShell terminal, adjust the `mongod.exe` path if your installed version differs:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\CodeLadderReplica" | Out-Null
+& "C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe" --replSet codeLadderLocal --port 27018 --bind_ip 127.0.0.1 --dbpath "$env:LOCALAPPDATA\CodeLadderReplica"
+```
+
+Keep that terminal open. In another terminal, from `server/`, run this once to initialize it:
+
+```powershell
+node --input-type=module -e "import mongoose from 'mongoose'; const c = new mongoose.mongo.MongoClient('mongodb://127.0.0.1:27018/?directConnection=true'); await c.connect(); await c.db('admin').command({replSetInitiate:{_id:'codeLadderLocal',members:[{_id:0,host:'127.0.0.1:27018'}]}}); await c.close()"
+```
+
+Set `MONGODB_URI=mongodb://127.0.0.1:27018/code_ladder_dev?replicaSet=codeLadderLocal` in `server/.env.development.local`, then restart `npm run dev`. This is a separate database; accounts and problems in the old standalone database are not automatically copied.
 
 **Terminal 2 — React client**
 
-Keep the API terminal open while using Vite. For local signup testing with a separate database, put `MONGODB_URI=mongodb://127.0.0.1:27017/code_ladder_dev` in `server/.env.development.local`. The dev script reads this override after `.env`. Production startup and operator commands use their configured database separately.
+Keep the API terminal open while using Vite. For local signup testing with a separate database, put `MONGODB_URI=mongodb://127.0.0.1:27017/code_ladder_dev?replicaSet=rs0` (adjust the host, port and replica-set name for your setup) in `server/.env.development.local`. The dev script reads this override after `.env`. Production startup and operator commands use their configured database separately.
 
 ```sh
 cd client
@@ -62,4 +79,8 @@ All routes below start with `/api/v1`. Protected routes accept `Authorization: B
 
 To create the first admin, register normally, verify the account and its ID directly in the target database, then run `npm run promote-admin -- <userId>` from `server/` with operator database access. Sign in again to refresh the displayed role. The API checks the current database role on every admin request.
 
-Run `npm test` in `server/` with MongoDB available at `127.0.0.1:27017`. The suite creates a disposable local database for the access-control and practice-log checks.
+Run `npm test` in `server/` against a local replica set. Set `TEST_MONGODB_URI` if it is not `mongodb://127.0.0.1:27017/?replicaSet=rs0`. The suite creates and drops a disposable database, so never point it at production.
+
+### Recovering legacy group locks
+
+Older versions could leave `deleting` or `pendingReferences` flags behind after an interruption. This release keeps checking those flags for compatibility during rolling deployments. Do not clear them while any old or new API instance or group operator may be running: that could break an in-flight operation. If stale locks are actually present, stop all API instances and group operators, verify `MONGODB_URI` points to the intended database, then run `npm run recover-group-locks -- --confirm-api-stopped` from `server/`. Restart the API afterwards. This clears only the old lock flags; it does not delete groups or accounts.

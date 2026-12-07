@@ -57,9 +57,9 @@ auth.post('/register', async (req, res) => {
     { _id: sectionId, type: 'section', parentBatchId: batchId },
     ...(clubId ? [{ _id: clubId, type: 'club' }] : []),
   ]
-  const user = await reserveGroups(filters, () => User.create({
+  const user = await reserveGroups(filters, async session => (await User.create([{
     name, email, batchId, sectionId, clubId, passwordHash: 's1:' + salt + ':' + hash.toString('hex'),
-  }))
+  }], { session }))[0])
   res.status(201).json(session(user))
 })
 

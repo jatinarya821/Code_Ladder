@@ -87,13 +87,18 @@ try {
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/code_ladder', {
     serverSelectionTimeoutMS: 5000, bufferCommands: false,
   })
+  const topology = await mongoose.connection.db.admin().command({ hello: 1 })
+  if (!topology.setName && topology.msg !== 'isdbgrid') {
+    throw new Error('MongoDB transactions require a replica set or sharded cluster.')
+  }
   await Promise.all([Group.createIndexes(), User.createIndexes(), Problem.createIndexes()])
   await provisionSignupGroups()
   server = app.listen(Number(process.env.PORT || 4000), () => {
     console.log('Code Ladder API listening on port', server.address().port)
   })
 } catch (error) {
-  console.error('Database startup failed. Check MONGODB_URI, database access and existing indexes.', error.name)
+  console.error('Database startup failed. Check MONGODB_URI, database access, replica set and existing indexes.', error.name)
+  if (error.message === 'MongoDB transactions require a replica set or sharded cluster.') console.error(error.message)
   process.exitCode = 1
   await mongoose.disconnect()
 }

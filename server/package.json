@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=.env src/index.js",
     "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.development.local --watch src/index.js",
     "promote-admin": "node --env-file-if-exists=.env src/operator.js promote",
-    "add-groups": "node --env-file-if-exists=.env src/operator.js groups"
+    "add-groups": "node --env-file-if-exists=.env src/operator.js groups",
+    "recover-group-locks": "node --env-file-if-exists=.env src/operator.js recover-group-locks"
   },
   "dependencies": {
     "express": "^5.1.0",

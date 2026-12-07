@@ -1,21 +1,28 @@
+import mongoose from 'mongoose'
 import { Group } from './models.js'
 import { fail } from './validation.js'
 
-// A reservation prevents a group from being removed while a reference is created.
+// Both the reservation and its release are committed with the new reference.
+// The write also makes concurrent group deletion conflict and retry.
 export async function reserveGroups(filters, action) {
-  const reserved = []
+  const session = await mongoose.startSession()
   try {
-    for (const filter of filters) {
-      const group = await Group.findOneAndUpdate(
-        { ...filter, active: true, deleting: { $ne: true } },
-        { $inc: { pendingReferences: 1 } },
-        { new: true },
-      )
-      if (!group) fail(400, 'Choose available, active groups.')
-      reserved.push(group._id)
-    }
-    return await action()
+    return await session.withTransaction(async () => {
+      const reserved = []
+      for (const filter of filters) {
+        const group = await Group.findOneAndUpdate(
+          { ...filter, active: true, deleting: { $ne: true } },
+          { $inc: { pendingReferences: 1 } },
+          { new: true, session },
+        )
+        if (!group) fail(400, 'Choose available, active groups.')
+        reserved.push(group._id)
+      }
+      const result = await action(session)
+      for (const id of reserved) await Group.updateOne({ _id: id }, { $inc: { pendingReferences: -1 } }, { session })
+      return result
+    })
   } finally {
-    for (const id of reserved) await Group.updateOne({ _id: id }, { $inc: { pendingReferences: -1 } })
+    await session.endSession()
   }
 }
