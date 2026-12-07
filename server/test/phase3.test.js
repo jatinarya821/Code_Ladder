@@ -8,9 +8,11 @@ import { promisify } from 'node:util'
 import test from 'node:test'
 import mongoose from 'mongoose'
 import { problemUrl } from '../src/problem-url.js'
-import { summarize, weekStart } from '../src/progress.js'
+import { indiaToday, summarize, weekStart } from '../src/progress.js'
 
 test('progress uses India calendar dates and Monday weeks', () => {
+  assert.equal(indiaToday(new Date('2026-12-06T18:29:59Z')), '2026-12-06')
+  assert.equal(indiaToday(new Date('2026-12-06T18:30:00Z')), '2026-12-07')
   assert.equal(weekStart('2026-12-07'), '2026-12-07')
   assert.equal(weekStart('2026-12-06'), '2026-11-30')
   const entries = ['2026-12-01', '2026-12-02', '2026-12-05', '2026-12-06'].map(solvedOn => ({ solvedOn, topic:'arrays', difficulty:'easy' }))
@@ -107,6 +109,8 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   const ranking = await call('/leaderboards?period=all')
   assert.equal(ranking.items.length, 2)
   assert.deepEqual(ranking.items.map(row => row.rank), [1, 1])
+  await register({ ...body, name:'Third', email:'third@example.org', batchId:group('2027'), sectionId:group('B', group('2027')) }, 201)
+  assert.deepEqual((await call('/leaderboards?period=all')).items.map(row => row.rank), [1, 1, 3])
   const publicProfile = await call('/profiles/' + first.user._id)
   assert.equal(publicProfile.total, 1)
   assert.ok(!('email' in publicProfile))
@@ -177,6 +181,10 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   await call(path, { method:'DELETE', token:second.token, status:404 })
   const updated = await call(path, { method:'PATCH', token, body:{ difficulty:'medium' } })
   assert.equal(updated.difficulty, 'medium')
+  const editedDashboard = await call('/me/dashboard', { token })
+  assert.equal(editedDashboard.points, 2)
+  assert.equal(editedDashboard.difficulties.medium, 1)
+  assert.equal((await call('/leaderboards?period=all')).items.find(row => row.id === first.user._id).points, 2)
   const extra = await create({ ...problem, url:'https://leetcode.com/problems/other/' }, token, 201)
   await call('/me/problems/' + extra._id, { method:'PATCH', token, body:{ url:problem.url }, status:409 })
   await call('/me/problems/' + extra._id, { method:'DELETE', token, status:204 })
@@ -184,7 +192,11 @@ test('registration, role checks, independent logs and goals', { timeout: 60000 }
   assert.equal((await call('/me/problems?difficulty=easy', { token })).items.length, 0)
   await call(path, { method:'DELETE', token, status:204 })
   assert.equal((await call('/me/problems', { token })).items.length, 0)
-  assert.equal((await call('/me/problems', { token:second.token })).items.length, 1)
+  const secondProblems = await call('/me/problems', { token:second.token })
+  assert.equal(secondProblems.items.length, 1)
+  await call('/admin/problems/' + secondProblems.items[0]._id, { method:'DELETE', token, status:204 })
+  assert.equal((await call('/me/dashboard', { token:second.token })).total, 0)
+  assert.equal((await call('/leaderboards?period=all')).items.find(row => row.id === second.user._id).points, 0)
   const preflight = await fetch(base+'/me/goals', { method:'OPTIONS', headers:{ Origin:env.CLIENT_ORIGIN, 'Access-Control-Request-Method':'PATCH' } })
   assert.equal(preflight.status,204)
   assert.match(preflight.headers.get('access-control-allow-headers'), /Authorization/)

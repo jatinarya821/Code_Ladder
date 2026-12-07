@@ -4,7 +4,7 @@ Code Ladder is a coding practice tracker for students. The React dashboard shows
 
 ## Run locally
 
-Use Node.js 22.13 or newer and a MongoDB replica set (or Atlas cluster). Transactions are required for safe registration and group deletion; a standalone MongoDB server is not sufficient. From the project root, open two terminals.
+Use Node.js 22.13 or newer and a MongoDB replica set (or Atlas cluster). Transactions are required for safe registration and group deletion; a standalone MongoDB server is not sufficient. Before starting the API, configure the replica set and environment as described below. Then open two terminals from the project root.
 
 **Terminal 1 — Express API**
 
@@ -27,7 +27,7 @@ New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\CodeLadderReplica" | Out-
 & "C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe" --replSet codeLadderLocal --port 27018 --bind_ip 127.0.0.1 --dbpath "$env:LOCALAPPDATA\CodeLadderReplica"
 ```
 
-Keep that terminal open. In another terminal, from `server/`, run this once to initialize it:
+Keep that terminal open. In another terminal, from `server/`, run `npm ci` first, then run this command once to initialize the replica set:
 
 ```powershell
 node --input-type=module -e "import mongoose from 'mongoose'; const c = new mongoose.mongo.MongoClient('mongodb://127.0.0.1:27018/?directConnection=true'); await c.connect(); await c.db('admin').command({replSetInitiate:{_id:'codeLadderLocal',members:[{_id:0,host:'127.0.0.1:27018'}]}}); await c.close()"
@@ -79,7 +79,14 @@ All routes below start with `/api/v1`. Protected routes accept `Authorization: B
 
 To create the first admin, register normally, verify the account and its ID directly in the target database, then run `npm run promote-admin -- <userId>` from `server/` with operator database access. Sign in again to refresh the displayed role. The API checks the current database role on every admin request.
 
-Run `npm test` in `server/` against a local replica set. Set `TEST_MONGODB_URI` if it is not `mongodb://127.0.0.1:27017/?replicaSet=rs0`. The suite creates and drops a disposable database, so never point it at production.
+Run `npm test` in `server/` against a local replica set. For the Windows example above, run:
+
+```powershell
+$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27018/?replicaSet=codeLadderLocal"
+npm test
+```
+
+The test suite creates and drops a temporary database. Never point `TEST_MONGODB_URI` at production. The default test URI is `mongodb://127.0.0.1:27017/?replicaSet=rs0`.
 
 ### Recovering legacy group locks
 
